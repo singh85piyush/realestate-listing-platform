@@ -1,0 +1,606 @@
+<nav class="navbar">
+
+  <div class="brand" (click)="goToProperties()">
+    RealEstate
+  </div>
+
+  <div class="nav-links">
+
+    <button (click)="goToProperties()">
+      Properties
+    </button>
+
+    @if (auth.user(); as user) {
+
+      @if (auth.isAgent()) {
+        <button
+          type="button"
+          (click)="openCreateProperty()"
+          [disabled]="propertyBusy() || offerBusy()">
+          + Create Property
+        </button>
+      }
+
+      <button (click)="openOffers()">
+        {{ user.role === 'BUYER' ? 'My Offers' : 'Incoming Offers' }}
+      </button>
+
+      <span class="user-name">
+        {{ user.name }} ({{ user.role }})
+      </span>
+
+      <button
+        (click)="logout()"
+        [disabled]="offerBusy() || propertyBusy() || offersLoading()">
+        Logout
+      </button>
+
+    } @else {
+
+      <button (click)="showLogin.set(true)">
+        Login
+      </button>
+
+    }
+
+  </div>
+
+</nav>
+
+@if (showLogin()) {
+
+  <div class="login-container">
+
+    <h2>Welcome Back</h2>
+    <p>Login to your RealEstate account</p>
+
+    <form (ngSubmit)="login()">
+
+      <label>Email Address</label>
+
+      <input
+        type="email"
+        name="email"
+        [(ngModel)]="email"
+        placeholder="Enter your email"
+        required
+      />
+
+      <label>Password</label>
+
+      <input
+        type="password"
+        name="password"
+        [(ngModel)]="password"
+        placeholder="Enter your password"
+        required
+      />
+
+      @if (loginError()) {
+        <p class="error-message">{{ loginError() }}</p>
+      }
+
+      <button
+        type="submit"
+        class="login-button"
+        [disabled]="loggingIn()">
+        {{ loggingIn() ? 'Logging in...' : 'Login' }}
+      </button>
+
+    </form>
+
+  </div>
+
+} @else if (showOffers()) {
+
+  <div class="dashboard">
+
+    <h1>
+      {{ auth.isAgent() ? 'Incoming Offers' : 'My Offers' }}
+    </h1>
+
+    @if (offerMessage()) {
+      <p class="success-message">{{ offerMessage() }}</p>
+    }
+
+    @if (offerError()) {
+      <p class="error-message">{{ offerError() }}</p>
+    }
+
+    @if (offersLoading()) {
+
+      <p>Loading offers...</p>
+
+    } @else {
+
+      <div class="table-container">
+
+        <table class="offers-table">
+
+          <thead>
+            <tr>
+              <th>Offer ID</th>
+              <th>Property</th>
+              <th>Buyer</th>
+              <th>Offer Amount</th>
+              <th>Status</th>
+
+              @if (auth.isAgent()) {
+                <th>Actions</th>
+              }
+            </tr>
+          </thead>
+
+          <tbody>
+
+            @for (offer of offers(); track offer.id) {
+
+              <tr>
+
+                <td>#{{ offer.id }}</td>
+                <td>{{ offer.listingTitle }}</td>
+                <td>{{ offer.buyerName }}</td>
+
+                <td>
+                  {{ offer.offerAmount | currency:'INR':'symbol':'1.0-0' }}
+                </td>
+
+                <td>
+                  <span
+                    class="status"
+                    [class.pending]="offer.status === 'PENDING'"
+                    [class.accepted]="offer.status === 'ACCEPTED'"
+                    [class.rejected]="offer.status === 'REJECTED'">
+                    {{ offer.status }}
+                  </span>
+                </td>
+
+                @if (auth.isAgent()) {
+
+                  <td>
+
+                    @if (offer.status === 'PENDING') {
+
+                      <div class="action-buttons">
+
+                        <button
+                          class="accept-button"
+                          [disabled]="offerBusy()"
+                          (click)="updateOffer(offer, 'accept')">
+                          Accept
+                        </button>
+
+                        <button
+                          class="reject-button"
+                          [disabled]="offerBusy()"
+                          (click)="updateOffer(offer, 'reject')">
+                          Reject
+                        </button>
+
+                      </div>
+
+                    } @else {
+                      Completed
+                    }
+
+                  </td>
+
+                }
+
+              </tr>
+
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      @if (!offerError() && offers().length === 0) {
+        <p class="center">No offers found.</p>
+      }
+
+    }
+
+  </div>
+
+} @else {
+
+  <h1>Real Estate Listing Platform</h1>
+
+  @if (propertyMessage()) {
+    <p class="success-message">{{ propertyMessage() }}</p>
+  }
+
+  @if (referenceError()) {
+    <p class="error-message center">{{ referenceError() }}</p>
+  }
+
+  @if (offerMessage()) {
+    <p class="success-message">{{ offerMessage() }}</p>
+  }
+
+  <form class="filter-bar" (ngSubmit)="applyFilters()">
+
+    <div class="filter-group">
+
+      <label>City</label>
+
+      <input
+        type="text"
+        name="city"
+        [(ngModel)]="city"
+        placeholder="Enter city"
+      />
+
+    </div>
+
+    <div class="filter-group">
+
+      <label>Minimum Price</label>
+
+      <input
+        type="number"
+        name="minPrice"
+        [(ngModel)]="minPrice"
+        placeholder="Minimum price"
+        min="0"
+      />
+
+    </div>
+
+    <div class="filter-group">
+
+      <label>Maximum Price</label>
+
+      <input
+        type="number"
+        name="maxPrice"
+        [(ngModel)]="maxPrice"
+        placeholder="Maximum price"
+        min="0"
+      />
+
+    </div>
+
+    <div class="filter-group">
+
+      <label>Status</label>
+
+      <select name="status" [(ngModel)]="status">
+        <option value="">All Properties</option>
+        <option value="ACTIVE">Active</option>
+        <option value="SOLD">Sold</option>
+        <option value="INACTIVE">Inactive</option>
+      </select>
+
+    </div>
+
+    <div class="filter-group">
+
+      <label>Amenity</label>
+
+      <select name="amenityFilter" [(ngModel)]="amenityFilter">
+
+        <option [ngValue]="null">All Amenities</option>
+
+        @for (amenity of amenities(); track amenity.id) {
+          <option [ngValue]="amenity.id">
+            {{ amenity.name }}
+          </option>
+        }
+
+      </select>
+
+    </div>
+
+    <button
+      type="submit"
+      class="primary-button"
+      [disabled]="loading()">
+      Search
+    </button>
+
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="loading()"
+      (click)="resetFilters()">
+      Reset
+    </button>
+
+  </form>
+
+  @if (filterError()) {
+    <p class="error-message center">{{ filterError() }}</p>
+  }
+
+  <p class="result-count">
+    {{ totalElements() }} properties found
+  </p>
+
+  @if (loading()) {
+    <p class="center">Loading properties...</p>
+  }
+
+  @if (error()) {
+    <p class="error-message center">{{ error() }}</p>
+  }
+
+  <div class="property-grid">
+
+    @for (listing of listings(); track listing.id) {
+
+      <div class="property-card">
+
+        <span
+          class="status"
+          [class.sold]="listing.status === 'SOLD'"
+          [class.inactive]="listing.status === 'INACTIVE'">
+          {{ listing.status }}
+        </span>
+
+        <h2>{{ listing.title }}</h2>
+
+        <p>{{ listing.description }}</p>
+        <p>Location: {{ listing.city }}</p>
+        <p>Agent: {{ listing.agentName }}</p>
+
+        <h3>
+          {{ listing.askingPrice | currency:'INR':'symbol':'1.0-0' }}
+        </h3>
+
+        <p>Amenities: {{ listing.amenities.join(', ') }}</p>
+
+        @if (auth.isBuyer() && listing.status === 'ACTIVE') {
+
+          <button
+            class="primary-button full-width"
+            [disabled]="offerBusy()"
+            (click)="openOfferForm(listing)">
+            Make Offer
+          </button>
+
+        }
+
+        @if (
+          auth.isAgent() &&
+          listing.agentId === auth.user()?.userId &&
+          listing.status !== 'SOLD'
+        ) {
+
+          <button
+            class="primary-button full-width"
+            [disabled]="propertyBusy() ||
+                        cities().length === 0 ||
+                        amenities().length === 0"
+            (click)="openEditProperty(listing)">
+            Edit Property
+          </button>
+
+        }
+
+      </div>
+
+    }
+
+  </div>
+
+  @if (!loading() && !error() && listings().length === 0) {
+    <p class="center">No properties found.</p>
+  }
+
+  @if (!error() && totalPages() > 0) {
+
+    <div class="pagination">
+
+      <button
+        (click)="previousPage()"
+        [disabled]="page() === 0 || loading()">
+        Previous
+      </button>
+
+      <span>Page {{ page() + 1 }} of {{ totalPages() }}</span>
+
+      <button
+        (click)="nextPage()"
+        [disabled]="page() + 1 >= totalPages() || loading()">
+        Next
+      </button>
+
+    </div>
+
+  }
+
+}
+
+<!-- MAKE OFFER MODAL -->
+
+@if (selectedListing(); as listing) {
+
+  <div class="modal-overlay">
+
+    <div class="modal">
+
+      <h2>Make an Offer</h2>
+
+      <p>{{ listing.title }}</p>
+
+      <p>
+        Asking Price:
+        {{ listing.askingPrice | currency:'INR':'symbol':'1.0-0' }}
+      </p>
+
+      <form (ngSubmit)="submitOffer()">
+
+        <label>Your Offer Amount (₹)</label>
+
+        <input
+          type="number"
+          name="offerAmount"
+          [(ngModel)]="offerAmount"
+          min="1"
+          step="0.01"
+          required
+        />
+
+        @if (offerError()) {
+          <p class="error-message">{{ offerError() }}</p>
+        }
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="offerBusy()"
+            (click)="cancelOffer()">
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="offerBusy()">
+            {{ offerBusy() ? 'Submitting...' : 'Submit Offer' }}
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
+}
+
+<!-- CREATE AND EDIT PROPERTY MODAL -->
+
+@if (showPropertyForm()) {
+
+  <div class="modal-overlay">
+
+    <div class="modal property-modal">
+
+      <h2>
+        {{ editingListing() ? 'Edit Property' : 'Create New Property' }}
+      </h2>
+
+      @if (referenceError()) {
+        <p class="error-message">{{ referenceError() }}</p>
+      }
+
+      <form (ngSubmit)="saveProperty()">
+
+        <label>Property Title</label>
+
+        <input
+          type="text"
+          name="propertyTitle"
+          [(ngModel)]="propertyTitle"
+          placeholder="Enter property title"
+          required
+        />
+
+        <label>Description</label>
+
+        <textarea
+          name="propertyDescription"
+          [(ngModel)]="propertyDescription"
+          placeholder="Enter property description"
+          rows="3"
+          required>
+        </textarea>
+
+        <label>City</label>
+
+        <select
+          name="propertyCityId"
+          [(ngModel)]="propertyCityId"
+          required>
+
+          <option [ngValue]="null">Select City</option>
+
+          @for (city of cities(); track city.id) {
+            <option [ngValue]="city.id">{{ city.name }}</option>
+          }
+
+        </select>
+
+        <label>Asking Price (₹)</label>
+
+        <input
+          type="number"
+          name="propertyPrice"
+          [(ngModel)]="propertyPrice"
+          min="1"
+          step="0.01"
+          required
+        />
+
+        <label>Amenities</label>
+
+        <div class="amenity-options">
+
+          @for (amenity of amenities(); track amenity.id) {
+
+            <label class="amenity-checkbox">
+
+              <input
+                #amenityCheckbox
+                type="checkbox"
+                [checked]="propertyAmenityIds.includes(amenity.id)"
+                (change)="toggleAmenity(
+                  amenity.id,
+                  amenityCheckbox.checked
+                )"
+              />
+
+              {{ amenity.name }}
+
+            </label>
+
+          }
+
+        </div>
+
+        @if (propertyError()) {
+          <p class="error-message">{{ propertyError() }}</p>
+        }
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="propertyBusy()"
+            (click)="closePropertyForm()">
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="propertyBusy() ||
+                        cities().length === 0 ||
+                        amenities().length === 0">
+
+            {{ propertyBusy()
+              ? 'Saving...'
+              : editingListing()
+                ? 'Update Property'
+                : 'Create Property' }}
+
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
+}

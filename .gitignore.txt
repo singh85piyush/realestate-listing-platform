@@ -1,0 +1,21 @@
+# Backend
+**/target/
+
+# Frontend
+**/node_modules/
+**/dist/
+**/.angular/
+
+# IDE
+**/.idea/
+**/.vscode/
+**/*.iml
+
+# Credentials
+.env
+.env.*
+**/application-local.properties
+**/application-local.yml
+
+# Logs
+*.log
